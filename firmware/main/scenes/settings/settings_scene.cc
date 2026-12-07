@@ -83,9 +83,7 @@ void SettingsScene::OnEvent(SceneContext& ctx, const UiEvent& e) {
                 case ButtonId::kUp:
                     SyncRender(
                         ctx,
-                        [this, &ctx]() {
-                            if (display_profile::kFourColor && status_bar_)
-                                RefreshStatusBarFromSensors(ctx, *status_bar_);
+                        [this]() {
                             const int before = menu_->Cursor();
                             menu_->OnUp();
                             ESP_LOGD(kTag, "button short btn=up action=menu_up from=%d to=%d", before, menu_->Cursor());
@@ -95,9 +93,7 @@ void SettingsScene::OnEvent(SceneContext& ctx, const UiEvent& e) {
                 case ButtonId::kDown:
                     SyncRender(
                         ctx,
-                        [this, &ctx]() {
-                            if (display_profile::kFourColor && status_bar_)
-                                RefreshStatusBarFromSensors(ctx, *status_bar_);
+                        [this]() {
                             const int before = menu_->Cursor();
                             menu_->OnDown();
                             ESP_LOGD(kTag, "button short btn=down action=menu_down from=%d to=%d", before,
@@ -120,6 +116,7 @@ void SettingsScene::OnEvent(SceneContext& ctx, const UiEvent& e) {
             break;
         }
         default:
+            HandleStatusBarEvent(ctx, status_bar_.get(), e);
             break;
     }
 }

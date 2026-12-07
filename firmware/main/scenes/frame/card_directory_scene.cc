@@ -66,13 +66,16 @@ void CardDirectoryScene::OnEvent(SceneContext& ctx, const UiEvent& event) {
         ctx.stack->RequestPop();
         return;
     }
-    if (!menu_ || event.kind != UiEventKind::kButtonShort)
+    if (!menu_)
         return;
+    if (event.kind != UiEventKind::kButtonShort) {
+        HandleStatusBarEvent(ctx, status_bar_.get(), event);
+        return;
+    }
     if (event.u.button.btn == ButtonId::kEnter) {
         menu_->OnEnter();
     } else {
-        SyncRender(ctx, [this, &ctx, &event] {
-            RefreshStatusBarFromSensors(ctx, *status_bar_);
+        SyncRender(ctx, [this, &event] {
             if (event.u.button.btn == ButtonId::kUp)
                 menu_->OnUp();
             else

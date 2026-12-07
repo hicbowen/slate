@@ -78,6 +78,7 @@ class Scene {
     bool      RefreshStatusBarFromSensors(SceneContext& ctx, StatusBar& status_bar);
     bool      RefreshStatusBarAndRender(SceneContext& ctx, StatusBar* status_bar, bool force_full = false,
                                         int timeout_ms = 500);
+    void      HandleStatusBarEvent(SceneContext& ctx, StatusBar* status_bar, const UiEvent& e);
     bool      SyncRender(SceneContext& ctx, bool force_full = false, int timeout_ms = 500);
     bool      SyncRender(SceneContext& ctx, std::function<void()> before_refresh, bool force_full = false,
                          int timeout_ms = 500);

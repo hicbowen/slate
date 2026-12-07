@@ -116,7 +116,9 @@ void ConfirmActionPage::OnEvent(SceneContext& ctx, const UiEvent& e) {
     }
     if (e.kind == UiEventKind::kButtonLong && e.u.button.btn == ButtonId::kEnter) {
         Confirm(ctx);
+        return;
     }
+    HandleStatusBarEvent(ctx, Status(), e);
 }
 
 VolumePage::VolumePage() = default;
@@ -206,6 +208,7 @@ void VolumePage::OnEvent(SceneContext& ctx, const UiEvent& e) {
                 PlayTestTone(ctx);
             break;
         default:
+            HandleStatusBarEvent(ctx, Status(), e);
             break;
     }
 }
@@ -312,8 +315,14 @@ void WifiSettingsPage::OnEvent(SceneContext& ctx, const UiEvent& e) {
     if (e.kind == UiEventKind::kWifiStateChanged) {
         enabled_ = ctx.wifi_enabled ? ctx.wifi_enabled() : cred::WifiEnabled();
         desired_ = enabled_;
-        SyncRender(ctx, [this, &ctx]() { Redraw(ctx); });
+        SyncRender(ctx, [this, &ctx]() {
+            if (auto* status = Status())
+                RefreshStatusBarFromSensors(ctx, *status);
+            Redraw(ctx);
+        });
+        return;
     }
+    HandleStatusBarEvent(ctx, Status(), e);
 }
 
 void WifiSettingsPage::Redraw(SceneContext& ctx) {

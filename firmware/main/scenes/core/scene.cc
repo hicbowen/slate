@@ -4,6 +4,7 @@
 #include <esp_timer.h>
 
 #include "drivers/display/epd_ssd1683.h"
+#include "events/ui_event.h"
 #include "ui/status_bar.h"
 #include "ui/theme.h"
 
@@ -37,13 +38,26 @@ bool Scene::RefreshStatusBarFromSensors(SceneContext& ctx, StatusBar& status_bar
     if (ctx.read_charge) {
         const auto snap = ctx.read_charge();
         int        pct  = -1;
-        if (!snap.no_battery && ctx.read_battery) {
-            int mv = 0;
-            ctx.read_battery(&mv, &pct);
+        if (!snap.no_battery && !snap.charging && !snap.full && ctx.read_battery) {
+            if (!ctx.read_battery(nullptr, &pct))
+                pct = -1;
         }
         changed |= status_bar.SetBattery(pct, snap.charging, snap.full);
     }
     return changed;
+}
+
+void Scene::HandleStatusBarEvent(SceneContext& ctx, StatusBar* status_bar, const UiEvent& e) {
+    switch (e.kind) {
+        case UiEventKind::kChargeChanged:
+        case UiEventKind::kBatteryUpdated:
+        case UiEventKind::kWifiStateChanged:
+        case UiEventKind::kMinuteTick:
+            RefreshStatusBarAndRender(ctx, status_bar);
+            break;
+        default:
+            break;
+    }
 }
 
 bool Scene::RefreshStatusBarAndRender(SceneContext& ctx, StatusBar* status_bar, bool force_full, int timeout_ms) {
