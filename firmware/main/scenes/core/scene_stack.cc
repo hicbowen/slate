@@ -1,5 +1,6 @@
 #include "scenes/core/scene_stack.h"
 
+#include <algorithm>
 #include <utility>
 
 #include <esp_log.h>
@@ -46,14 +47,15 @@ void SceneStack::Push(std::unique_ptr<Scene> s) {
              static_cast<unsigned>(stack_.size()), Top() ? Top()->Root() : nullptr);
 }
 
-void SceneStack::Pop() {
-    if (stack_.empty())
+void SceneStack::Pop(std::size_t count) {
+    if (stack_.empty() || count == 0)
         return;
     const char* from = Top()->Name();
     ESP_LOGD(kTag, "pop from=%s depth_before=%u", from, static_cast<unsigned>(stack_.size()));
     ResetRootRetry();
     Top()->OnExit(ctx_);
-    stack_.pop_back();
+    // Scenes under the top already ran OnExit when they were covered.
+    stack_.resize(stack_.size() - std::min(count, stack_.size()));
     if (Top())
         Top()->OnEnter(ctx_);
     ESP_LOGD(kTag, "pop done top=%s depth=%u root=%p", Top() ? Top()->Name() : "(none)",
@@ -84,9 +86,9 @@ void SceneStack::RequestPush(std::unique_ptr<Scene> s) {
     pending_ops_.push_back({PendingKind::kPush, std::move(s)});
 }
 
-void SceneStack::RequestPop() {
+void SceneStack::RequestPop(std::size_t count) {
     ESP_LOGD(kTag, "request pop pending_before=%u", static_cast<unsigned>(pending_ops_.size()));
-    pending_ops_.push_back({PendingKind::kPop, nullptr});
+    pending_ops_.push_back({PendingKind::kPop, nullptr, count});
 }
 
 void SceneStack::RequestReplace(std::unique_ptr<Scene> s) {
@@ -108,7 +110,7 @@ void SceneStack::ApplyPending() {
                 Push(std::move(op.scene));
                 break;
             case PendingKind::kPop:
-                Pop();
+                Pop(op.pop_count);
                 break;
             case PendingKind::kReplace:
                 Replace(std::move(op.scene));

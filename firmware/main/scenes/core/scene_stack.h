@@ -24,7 +24,7 @@ class SceneStack {
 
     // 同步切换（仅 ui_loop 调）
     void Push(std::unique_ptr<Scene> s);
-    void Pop();
+    void Pop(std::size_t count = 1);
     void Replace(std::unique_ptr<Scene> s);
 
     Scene* Top() const {
@@ -36,7 +36,7 @@ class SceneStack {
 
     // 给 Scene::OnEvent 内用的 deferred 切换。Apply 时 ui_loop 取出执行。
     void RequestPush(std::unique_ptr<Scene> s);
-    void RequestPop();
+    void RequestPop(std::size_t count = 1);
     void RequestReplace(std::unique_ptr<Scene> s);
 
     // ui_loop 每次 Dispatch 后调一次。
@@ -51,6 +51,7 @@ class SceneStack {
     struct PendingOp {
         PendingKind            kind;
         std::unique_ptr<Scene> scene;
+        std::size_t            pop_count = 1;
     };
 
     void ResetRootRetry();

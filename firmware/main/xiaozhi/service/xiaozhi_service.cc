@@ -119,10 +119,8 @@ void XiaozhiService::EnterMode() {
     const XiaozhiPhase phase = xiaozhi_phase_.load(std::memory_order_relaxed);
     if (has_conversation_task || ConversationBlocksSleep(phase)) {
         SetState(XiaozhiState::kStopping, "小智正在收尾...");
-    } else if (settings::HasProtocolConfig()) {
-        SetState(XiaozhiState::kReadyIdle, "小智待机");
     } else {
-        StartConfigTask();
+        SetState(XiaozhiState::kReadyIdle, "小智待机");
     }
 }
 

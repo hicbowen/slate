@@ -233,13 +233,15 @@ bool TakePendingCard(std::string& group_id, std::string& content_id) {
     return true;
 }
 
-bool PendingCardReady() {
+PendingCardState GetPendingCardState() {
     CardTarget target;
     {
         std::lock_guard<std::mutex> lock(pending_card_mutex);
         target = pending_card;
     }
-    return IsCardReady(target);
+    if (target.content_id.empty())
+        return PendingCardState::kNone;
+    return IsCardReady(target) ? PendingCardState::kReady : PendingCardState::kWaiting;
 }
 
 void ResetCardActions() {

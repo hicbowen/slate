@@ -13,6 +13,7 @@ class XiaozhiService;
 
 class XiaozhiScene : public Scene {
    public:
+    explicit XiaozhiScene(bool from_directory) : from_directory_(from_directory) {}
     const char* Name() const override {
         return "xiaozhi";
     }
@@ -26,7 +27,6 @@ class XiaozhiScene : public Scene {
 
    private:
     void                     EnsureServiceStarted(SceneContext& ctx);
-    void                     MaybeStartListening();
     xiaozhi::XiaozhiService* Service(SceneContext& ctx);
     void                     CreateLayout();
     void                     Render(SceneContext& ctx, bool full = false);
@@ -52,7 +52,8 @@ class XiaozhiScene : public Scene {
     xiaozhi::XiaozhiService*   service_                = nullptr;
     int                        rendered_state_         = 0;
     bool                       service_entered_        = false;
-    bool                       auto_start_             = true;
+    const bool                 from_directory_;
+    bool                       open_target_on_exit_    = false;
     int64_t                    sync_wait_started_ms_   = 0;
     bool                       sync_wait_timed_out_    = false;
     size_t                     rendered_message_count_ = 0;

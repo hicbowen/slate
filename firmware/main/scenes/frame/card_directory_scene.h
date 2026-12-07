@@ -23,6 +23,7 @@ class CardDirectoryScene : public Scene {
 
    private:
     int current_;
+    int saved_cursor_ = -1;
     SelectCard select_;
     lv_obj_t* root_ = nullptr;
     std::unique_ptr<StatusBar> status_bar_;

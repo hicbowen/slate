@@ -10,7 +10,8 @@ std::string OpenCardResult(const std::string& title, int position);
 std::string WriteMessageBoardResult(const std::string& message, const std::string& author, int position,
                                     bool open_after_save);
 bool TakePendingCard(std::string& group_id, std::string& content_id);
-bool PendingCardReady();
+enum class PendingCardState { kNone, kWaiting, kReady };
+PendingCardState GetPendingCardState();
 void ResetCardActions();
 std::string ToolListResultJson();
 std::string JsonRpcResult(const std::string& id, const std::string& result);

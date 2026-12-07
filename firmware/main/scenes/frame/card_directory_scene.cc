@@ -45,7 +45,8 @@ void CardDirectoryScene::OnEnter(SceneContext& ctx) {
     status_bar_ = std::make_unique<StatusBar>(root_);
     status_bar_->SetCaption("卡片目录");
     RefreshStatusBarFromSensors(ctx, *status_bar_);
-    menu_ = std::make_unique<MenuList>(root_, std::move(items), cursor, "上/下 选择   确认 打开   长按确认 返回");
+    menu_ = std::make_unique<MenuList>(root_, std::move(items), saved_cursor_ >= 0 ? saved_cursor_ : cursor,
+                                       "上/下 选择   确认 打开   长按确认 返回");
     lv_refr_now(nullptr);
     ctx.epd->Unlock();
     ctx.epd->RequestUrgentPartialRefresh();
@@ -53,6 +54,8 @@ void CardDirectoryScene::OnEnter(SceneContext& ctx) {
 
 void CardDirectoryScene::OnExit(SceneContext& ctx) {
     DestroyRoot(ctx, root_, [this] {
+        if (menu_)
+            saved_cursor_ = menu_->Cursor();
         menu_.reset();
         status_bar_.reset();
     });

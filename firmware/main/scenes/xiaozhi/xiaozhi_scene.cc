@@ -158,24 +158,15 @@ void XiaozhiScene::EnsureServiceStarted(SceneContext& ctx) {
     }
     service->EnterMode();
     service_entered_ = true;
-    MaybeStartListening();
-}
-
-void XiaozhiScene::MaybeStartListening() {
-    if (!auto_start_ || !service_entered_)
-        return;
-    const auto snap = service_->Snapshot();
-    if (snap.state == xiaozhi::XiaozhiState::kReadyIdle && !snap.alert_active) {
-        auto_start_ = false;
-        service_->ToggleXiaozhi();
-    }
 }
 
 void XiaozhiScene::OnTick(SceneContext& ctx, int64_t now_ms) {
     if (!root_ || !service_entered_ || !service_->ToolReplyFinished(now_ms))
         return;
-    if (xiaozhi::mcp::PendingCardReady()) {
-        ctx.stack->RequestPop();
+    const auto target = xiaozhi::mcp::GetPendingCardState();
+    if (target != xiaozhi::mcp::PendingCardState::kWaiting) {
+        open_target_on_exit_ = target == xiaozhi::mcp::PendingCardState::kReady;
+        ctx.stack->RequestPop(from_directory_ && open_target_on_exit_ ? 2 : 1);
         return;
     }
     if (sync_wait_started_ms_ == 0) {
@@ -186,7 +177,6 @@ void XiaozhiScene::OnTick(SceneContext& ctx, int64_t now_ms) {
             sync_wait_timed_out_ = true;
             Render(ctx);
         } else if (now_ms - sync_wait_started_ms_ >= 14000) {
-            xiaozhi::mcp::ResetCardActions();
             ctx.stack->RequestPop();
         }
     }
@@ -194,19 +184,25 @@ void XiaozhiScene::OnTick(SceneContext& ctx, int64_t now_ms) {
 
 void XiaozhiScene::OnEnter(SceneContext& ctx) {
     ESP_LOGD(kTag, "enter service_entered=%d", service_entered_ ? 1 : 0);
+    open_target_on_exit_ = false;
     sync_wait_started_ms_ = 0;
     sync_wait_timed_out_ = false;
     if (!ctx.epd->Lock(2000)) {
         ESP_LOGW(kTag, "enter failed reason=epd_lock_timeout");
-        EnsureServiceStarted(ctx);
         return;
     }
 
     CreateLayout();
     RefreshStatusBarFromSensors(ctx, *status_bar_);
-    EnsureServiceStarted(ctx);
-    if (service_entered_) {
-        RenderContent();
+    if (ctx.wifi_enabled && !ctx.wifi_enabled()) {
+        HideContentViews();
+        RenderSystemMessage("Wi-Fi 已关闭\n\n长按确认进入设置开启 Wi-Fi", false, "");
+        lv_obj_clear_flag(hint_label_, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(hint_label_, "双击确认 返回");
+    } else {
+        EnsureServiceStarted(ctx);
+        if (service_entered_)
+            RenderContent();
     }
 
     lv_refr_now(NULL);
@@ -235,6 +231,8 @@ void XiaozhiScene::OnExit(SceneContext& ctx) {
             service->LeaveMode();
         service_entered_ = false;
     }
+    if (!open_target_on_exit_)
+        xiaozhi::mcp::ResetCardActions();
 }
 
 void XiaozhiScene::CreateLayout() {
@@ -316,6 +314,10 @@ void XiaozhiScene::OnEvent(SceneContext& ctx, const UiEvent& e) {
         evt::log::Describe(e, detail, sizeof(detail));
         ESP_LOGD(kTag, "event kind=%s detail=%s root=%p", evt::log::KindName(e.kind), detail, root_);
     }
+    if (e.kind == UiEventKind::kButtonDouble && e.u.button.btn == ButtonId::kEnter) {
+        ctx.stack->RequestPop();
+        return;
+    }
     if (!root_) {
         ESP_LOGW(kTag, "event ignored reason=no_root kind=%s", evt::log::KindName(e.kind));
         return;
@@ -325,8 +327,8 @@ void XiaozhiScene::OnEvent(SceneContext& ctx, const UiEvent& e) {
             switch (e.u.button.btn) {
                 case ButtonId::kEnter:
                     ESP_LOGD(kTag, "button short btn=enter action=toggle_chat");
-                    if (auto* service = Service(ctx))
-                        service->ToggleXiaozhi();
+                    if (service_entered_ && (!ctx.wifi_enabled || ctx.wifi_enabled()))
+                        service_->ToggleXiaozhi();
                     break;
                 case ButtonId::kUp:
                     ESP_LOGD(kTag, "button short btn=up action=volume_up");
@@ -340,23 +342,15 @@ void XiaozhiScene::OnEvent(SceneContext& ctx, const UiEvent& e) {
                     break;
             }
             break;
-        case UiEventKind::kButtonDouble:
-            if (e.u.button.btn == ButtonId::kEnter) {
-                ESP_LOGD(kTag, "button double btn=enter action=pop");
-                ctx.stack->RequestPop();
-            }
-            break;
         case UiEventKind::kButtonLong:
             if (e.u.button.btn == ButtonId::kEnter) {
                 ESP_LOGD(kTag, "button long btn=enter action=settings");
-                if (auto* service = Service(ctx))
-                    service->StopConversation(true);
                 ctx.stack->RequestPush(std::make_unique<SettingsScene>());
             }
             break;
         case UiEventKind::kXiaozhiChanged:
-            MaybeStartListening();
-            Render(ctx);
+            if (service_entered_)
+                Render(ctx);
             break;
         case UiEventKind::kChargeChanged:
         case UiEventKind::kBatteryUpdated:
@@ -386,7 +380,7 @@ void XiaozhiScene::Render(SceneContext& ctx, bool full) {
 void XiaozhiScene::RenderContent() {
     if (!root_ || !status_bar_ || !system_label_ || !code_label_ || !hint_label_)
         return;
-    if (!service_)
+    if (!service_entered_)
         return;
 
     const auto snap = service_->Snapshot();

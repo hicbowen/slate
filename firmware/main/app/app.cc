@@ -273,26 +273,15 @@ bool App::HandleEnterDoubleClick(const UiEvent& e) {
         return false;
     Scene* top = scene_stack_.Top();
     ESP_LOGD(kTag, "button double btn=enter action=xiaozhi_or_delegate top=%s", top ? top->Name() : "(none)");
-    if (top && top->IsSettings()) {
-        scene_stack_.Dispatch(e);
-        sleep_mgr_.OnEvent(e);
-        scene_stack_.ApplyPending();
-        return true;
-    }
-    if (!cred::WifiEnabled()) {
-        ESP_LOGI(kTag, "button double ignored reason=wifi_disabled");
-        return true;
-    }
-    if (!top || std::strcmp(top->Name(), "xiaozhi") != 0) {
-        if (top && std::strcmp(top->Name(), "card_directory") == 0)
-            scene_stack_.Replace(std::make_unique<XiaozhiScene>());
-        else
-            scene_stack_.Push(std::make_unique<XiaozhiScene>());
-        scene_stack_.ApplyPending();
-        sleep_mgr_.OnEvent(e);
-        return true;
-    }
-    return false;
+    if (!top)
+        return false;
+    const bool from_directory = std::strcmp(top->Name(), "card_directory") == 0;
+    if (!from_directory && std::strcmp(top->Name(), "frame") != 0)
+        return false;
+
+    scene_stack_.Push(std::make_unique<XiaozhiScene>(from_directory));
+    sleep_mgr_.OnEvent(e);
+    return true;
 }
 
 bool App::HandleWifiStateChanged(const UiEvent& e) {
